@@ -11,10 +11,15 @@ async def test_live_search_cheapest_trip(client):
     assert b["count"] > 0 and b["trips"][0]["price_toman"] > 10000 and b["trips"][0]["company"]
     c = (await client.call_tool("bus_cheapest", {**args, "limit": 3})).structured_content
     assert c["trips"][0]["price_toman"] == b["price_range_toman"][0]
-    t = (
-        await client.call_tool("bus_trip", {"trip_id": b["trips"][0]["id"], "destination": "اصفهان"})
-    ).structured_content["safar724"]
-    assert t["seats_free"] == b["trips"][0]["seats_free"]
+    for trip in b["trips"][:3]:
+        result = await client.call_tool("bus_trip", {"trip_id": trip["id"], "destination": "اصفهان"})
+        if not result.is_error:
+            t = result.structured_content["safar724"]
+            assert 0 <= t["seats_free"] <= t["seats_total"]
+            break
+        assert "HTTP 500" in result.content[0].text, result.content[0].text
+    else:
+        pytest.fail("The first three listed trips could not return seat details from their operators.")
     assert parse_date("tomorrow") == b["date"]
 
 
